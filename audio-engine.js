@@ -1634,7 +1634,8 @@ class RubaAudioEngine {
     this.calibrationPending = true;
     this.calibrationReady = false;
     this.calibrationError = '';
-    if (this.isPlaying) this.stopPlaybackForCalibration();
+    // A reprodução pode continuar durante a análise. A calibração aplica
+    // os ganhos suavemente quando termina; não interrompe a escuta de A.
     this.emitCalibrationState();
 
     const promise = (async () => {
@@ -1779,10 +1780,6 @@ class RubaAudioEngine {
     const token = ++this.playToken;
     this.lastError = '';
     try {
-      if (this.calibrationPending) {
-        this.lastError = 'Aguarde a calibração da rodada.';
-        return false;
-      }
       const contextOk = await this.ensureContext();
       if (token !== this.playToken) return false;
       if (!contextOk) return false;
