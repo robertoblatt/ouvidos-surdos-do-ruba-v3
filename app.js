@@ -1225,6 +1225,12 @@
     state.labWarning = '';
     state.labDirty = true;
     applyLabStateToAudio();
+    // Editar qualquer banda significa ouvir o ramo processado.
+    // A continua intacto para comparação; B passa a ser selecionado imediatamente.
+    if (state.compare !== 'B') {
+      state.compare = 'B';
+      window.rubaAudio?.transitionTo('B');
+    }
     if (options.invalidate !== false) queueLabAb();
     return true;
   }
