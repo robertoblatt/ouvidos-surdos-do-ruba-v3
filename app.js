@@ -1699,6 +1699,7 @@
     const lockedAttr = locked ? 'disabled' : '';
     const audioLocked = state.calibrationPending || !state.calibrationReady;
     const audioLockedAttr = audioLocked ? 'disabled' : '';
+    const audioAAttr = state.mode === 'teste' && state.answered ? 'disabled' : '';
     const isPolarity = state.trainMode === 'polarity';
     const isRegion = state.trainMode === 'region';
 
@@ -1767,7 +1768,7 @@
         <h3 style="margin:4px 0 8px">Bancada prática · Fonte de áudio, Player &amp; Controles</h3>
         ${renderSourceRow()}
         <div class="compare-controls" style="margin-top:12px;margin-bottom:4px">
-          <button type="button" class="btn btn-primary" id="playToggleBtn" ${audioLockedAttr}>${audio.isPlaying ? '⏸ Pausar' : '▶ Tocar'}</button>
+          <button type="button" class="btn btn-primary" id="playToggleBtn">${audio.isPlaying ? '⏸ Pausar' : '▶ Tocar'}</button>
           <div class="vol-wrap">
             <span>🔊 Volume</span>
             <input type="range" id="volSlider" min="0" max="100" value="${state.volume}" aria-label="Volume" />
@@ -2099,7 +2100,7 @@
         <p class="ruba-compare-anchor">${testAnchorText}</p>
         <h3>Compare (A = Original · B = Colorido)</h3>
         <div class="compare-controls">
-          <button type="button" class="btn btn-primary" id="playToggleBtn" ${audioLockedAttr}>${audio.isPlaying ? '⏸ Pausar' : '▶ Tocar'}</button>
+          <button type="button" class="btn btn-primary" id="playToggleBtn">${audio.isPlaying ? '⏸ Pausar' : '▶ Tocar'}</button>
           <div class="vol-wrap">
             <span>🔊 Volume</span>
             <input type="range" id="volSlider" min="0" max="100" value="${state.volume}" aria-label="Volume" />
@@ -2107,7 +2108,7 @@
           </div>
         </div>
         <div class="ab-grid">
-          <button type="button" class="ab-card ${state.compare === 'A' ? 'is-active' : ''}" data-ab="A" ${audioLockedAttr}>
+          <button type="button" class="ab-card ${state.compare === 'A' ? 'is-active' : ''}" data-ab="A" ${audioAAttr}>
             <strong>A · Original</strong>
             <small>Sem alteração de equalização</small>
           </button>
@@ -2301,7 +2302,6 @@
     });
 
     root.querySelector('#playToggleBtn')?.addEventListener('click', async () => {
-      if (state.calibrationPending || !state.calibrationReady) return;
       state.audioError = '';
       if (audio.isPlaying) {
         audio.stop();
