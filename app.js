@@ -1156,7 +1156,9 @@
   function syncLabAbUi() {
     const root = document.getElementById('app-root');
     if (!root) return;
-    const locked = state.labAbPending || !state.labAbReady;
+    // Uma calibração posterior não deve bloquear a audição de B:
+    // enquanto ela roda, mantemos o último trim válido e atualizamos ao concluir.
+    const locked = !state.labAbReady;
     root.querySelectorAll('[data-lab-ab]').forEach((button) => {
       button.disabled = button.dataset.labAb === 'B' ? locked : false;
       button.classList.toggle('is-active', button.dataset.labAb === state.compare);
@@ -1202,9 +1204,10 @@
     clearTimeout(state.labAbTimer);
     state.labAbToken += 1;
     state.labAbPending = true;
-    state.labAbReady = false;
+    // Não zerar o trim nem bloquear B a cada movimento do EQ.
+    // O filtro é aplicado imediatamente; a nova calibração substitui o trim
+    // anterior assim que terminar, sem interromper a comparação.
     state.labAbSignature = '';
-    window.rubaAudio.setLabAbTrim(1);
     state.labAbTimer = setTimeout(() => {
       state.labAbTimer = null;
       prepareLabAb();
@@ -2578,9 +2581,12 @@
 
     const freqs = [];
     for (let i = 0; i < 320; i++) freqs.push(20 * Math.pow(1000, i / 319));
-    const response = audio
-      ? (audio.labEqActive ? audio.getLabEqResponse(freqs) : audio.previewLabEqResponse(bands, bypass, freqs))
-      : freqs.map(() => 0);
+    const showingOriginal = state.compare !== 'B';
+    const response = showingOriginal
+      ? freqs.map(() => 0)
+      : audio
+        ? (audio.labEqActive ? audio.getLabEqResponse(freqs) : audio.previewLabEqResponse(bands, bypass, freqs))
+        : freqs.map(() => 0);
     ctx.beginPath();
     for (let i = 0; i < freqs.length; i++) {
       const x = labFreqToX(freqs[i], width);
@@ -2597,7 +2603,7 @@
 
     bands.forEach((band, index) => {
       const x = labFreqToX(band.freq, width);
-      const y = labDbToY(bypass || !band.enabled ? 0 : band.gainDb, height);
+      const y = labDbToY(showingOriginal || bypass || !band.enabled ? 0 : band.gainDb, height);
       const active = index === selected;
       ctx.beginPath();
       ctx.arc(x, y, active ? 6.5 : 4.2, 0, Math.PI * 2);
