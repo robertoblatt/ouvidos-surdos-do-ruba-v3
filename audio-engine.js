@@ -703,10 +703,9 @@ class RubaAudioEngine {
 
   updateMasterGain() {
     if (!this.masterGain || !this.ctx) return;
-    // No laboratório o controle usa uma curva menos íngreme para manter a
-    // audição confortável em níveis médios, sem alterar o máximo de 100%.
-    const exponent = this.labMode ? this.labVolumeExponent : 1.55;
-    const effective = Math.pow(this.volume, exponent) * 0.92;
+    // Curva única em todos os modos: 50% do controle já oferece nível
+    // útil, mantendo reserva até 100%. O teto de 0,92 preserva margem digital.
+    const effective = Math.pow(this.volume, 0.5) * 0.92;
     this.smoothParam(this.masterGain.gain, effective, 0.015);
   }
 
@@ -996,18 +995,18 @@ class RubaAudioEngine {
     if (reference === null || headroom === null) return;
     this.labStaticTrimBase = reference;
     this.labBHeadroomTrim = headroom;
-    // A mantém o nível de referência; o limite de headroom é aplicado
-    // exclusivamente ao ramo B, depois da equalização.
     const cap = reference > 0 ? headroom / reference : 1;
     const requested = this.clamp(Number(this.labAbTrimRequested) || 1, 0.1, 10);
-    const finalB = Math.min(requested, cap);
+    // Se o pareamento de B exigir mais ganho do que o headroom permite,
+    // reduzimos o ganho comum dos dois ramos. A relação A/B é preservada.
+    const commonTrim = requested > cap ? headroom / requested : reference;
     this.labAbHeadroomCap = cap;
-    this.labStaticTrim = reference;
-    this.trimGainLevel = reference;
-    if (this.trimGain) this.smoothParam(this.trimGain.gain, reference, 0.015);
-    this.labEqAbTrim = finalB;
-    this.abTrimGainForB = finalB;
-    if (this.abTrim) this.smoothParam(this.abTrim.gain, finalB, 0.015);
+    this.labStaticTrim = commonTrim;
+    this.trimGainLevel = commonTrim;
+    if (this.trimGain) this.smoothParam(this.trimGain.gain, commonTrim, 0.015);
+    this.labEqAbTrim = requested;
+    this.abTrimGainForB = requested;
+    if (this.abTrim) this.smoothParam(this.abTrim.gain, requested, 0.015);
   }
 
   labHeadroomCapForCalibration(calibration) {
@@ -1033,20 +1032,22 @@ class RubaAudioEngine {
       ? 1
       : (calibration ? this.labHeadroomCapForCalibration(calibration) : (this.labBHeadroomTrim && this.labStaticTrimBase ? this.labBHeadroomTrim / this.labStaticTrimBase : 1));
     const referenceTrim = Number.isFinite(this.labStaticTrimBase) ? this.labStaticTrimBase : this.labStaticTrim;
-    const finalB = Math.min(requested, cap);
+    // Mantém o ganho relativo calculado para B. Se ele exceder o headroom,
+    // aplica-se atenuação comum a A e B, nunca apenas ao ramo equalizado.
+    const commonTrim = Number.isFinite(referenceTrim)
+      ? referenceTrim * (requested > cap ? cap / requested : 1)
+      : this.trimGainLevel;
     this.labAbTrimRequested = requested;
     this.labAbHeadroomCap = cap;
-    this.labEqAbTrim = finalB;
-    this.abTrimGainForB = finalB;
-    // A conserva a referência; somente B recebe o pareamento permitido
-    // pelo limite de headroom calculado para a equalização.
-    if (Number.isFinite(referenceTrim)) {
-      this.labStaticTrim = referenceTrim;
-      this.trimGainLevel = referenceTrim;
-      if (this.trimGain) this.smoothParam(this.trimGain.gain, referenceTrim, 0.015);
+    this.labEqAbTrim = requested;
+    this.abTrimGainForB = requested;
+    if (Number.isFinite(commonTrim)) {
+      this.labStaticTrim = commonTrim;
+      this.trimGainLevel = commonTrim;
+      if (this.trimGain) this.smoothParam(this.trimGain.gain, commonTrim, 0.015);
     }
-    if (this.abTrim) this.smoothParam(this.abTrim.gain, finalB, 0.015);
-    return finalB;
+    if (this.abTrim) this.smoothParam(this.abTrim.gain, requested, 0.015);
+    return requested;
   }
 
   cancelCalibrationPending() {
