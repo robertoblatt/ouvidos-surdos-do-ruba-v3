@@ -1182,7 +1182,7 @@
     const token = state.labAbToken;
     state.labAbSignature = signature;
     state.labAbPending = true;
-    state.labAbReady = false;
+    // Preserve a calibração anterior enquanto a nova é calculada em segundo plano.
     syncLabAbUi();
     audio.prefetchTrial(config).then((calibration) => {
       if (token !== state.labAbToken || state.mode !== 'laboratorio' || !calibration) return;
