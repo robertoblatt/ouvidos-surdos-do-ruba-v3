@@ -12,7 +12,7 @@ const RUBA_BUTTERWORTH4_Q_DB = [
   20 * Math.log10(1.3065629648763766)
 ];
 const RUBA_ALLPASS_Q = Math.SQRT1_2;
-const RUBA_HEADROOM_TARGET_DB = -6;
+const RUBA_HEADROOM_TARGET_DB = -3;
 const RUBA_TRUE_PEAK_TARGET_DB = -1;
 const RUBA_LAB_HEADROOM_TARGET_DB = -3;
 // Margem acima do FIR 4x de 8 taps. A comparação com OfflineAudioContext 4x
@@ -1452,6 +1452,13 @@ class RubaAudioEngine {
         abMethod = 'k-weighted-short-fallback';
       }
       abTrim = this.clamp(Number.isFinite(abTrim) ? abTrim : 1, 0.1, 10);
+      // No laboratório, limitar a correção relativa evita que diferenças
+      // de loudness medidas após EQ derrubem excessivamente o nível de B.
+      // O headroom adicional é aplicado como ganho comum ao par A/B.
+      if (config.labEq && !config.labEqBypass) {
+        const labPairTrimLimit = Math.pow(10, 1 / 20);
+        abTrim = this.clamp(abTrim, 1 / labPairTrimLimit, labPairTrimLimit);
+      }
 
       const targetSamplePeak = Math.pow(10, RUBA_HEADROOM_TARGET_DB / 20);
       const targetTruePeak = Math.pow(10, RUBA_TRUE_PEAK_TARGET_DB / 20);
