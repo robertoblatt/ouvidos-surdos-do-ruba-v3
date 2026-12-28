@@ -629,7 +629,9 @@ test('Gate 2B1: painel ANÁLISE e cartões não vazam no mobile', { timeout: 900
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
-    await page.locator('details').evaluate((details) => { details.open = true; });
+    const analysisDetails = page.locator('.lab-analysis-card details');
+    assert.equal(await analysisDetails.count(), 1, 'o painel ANÁLISE deve ter um único details');
+    await analysisDetails.evaluate((details) => { details.open = true; });
     await page.waitForTimeout(250);
     const overflow = await page.evaluate(() => {
       const out = [];
