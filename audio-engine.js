@@ -912,9 +912,9 @@ class RubaAudioEngine {
       const node = this.labEqNodes[i];
       const effective = this.labEqActive && !this.labEqBypass && band.enabled;
       node.type = 'peaking';
-      this.smoothParam(node.frequency, band.freq, 0.015);
-      this.smoothParam(node.Q, band.q, 0.015);
-      this.smoothParam(node.gain, effective ? band.gainDb : 0, 0.015);
+      this.smoothParam(node.frequency, band.freq, 0.005);
+      this.smoothParam(node.Q, band.q, 0.005);
+      this.smoothParam(node.gain, effective ? band.gainDb : 0, 0.005);
     }
     this.refreshLabStaticTrim();
   }
@@ -989,9 +989,16 @@ class RubaAudioEngine {
 
   refreshLabStaticTrim() {
     if (!this.labMode || !this.sourceAnalysis) return;
-    const peak = this.getLabEqMaxBoost(this.labEqBands, this.labEqBypass);
+    // Estimativa conservadora e barata durante o arraste: a soma dos boosts
+    // positivos é um limite superior para o reforço combinado. A análise
+    // espectral detalhada continua na calibração A/B em segundo plano.
+    const conservativeBoostDb = this.labEqBypass
+      ? 0
+      : Math.min(this.labEqMaxBoostDb, this.labEqBands.reduce(
+          (sum, band) => sum + (band.enabled ? Math.max(0, Number(band.gainDb) || 0) : 0), 0
+        ));
     const reference = this.computeLabStaticTrim(0);
-    const headroom = this.computeLabStaticTrim(peak.maxDb);
+    const headroom = this.computeLabStaticTrim(conservativeBoostDb);
     if (reference === null || headroom === null) return;
     this.labStaticTrimBase = reference;
     this.labBHeadroomTrim = headroom;
